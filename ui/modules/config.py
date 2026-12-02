@@ -199,15 +199,13 @@ COMPANY_ASSIGNMENTS_BLOB_NAME = os.getenv("COMPANY_ASSIGNMENTS_BLOB_NAME", "comp
 # -----------------------------  
 # Entra ID 
 # -----------------------------  
-GRAPH_TENANT_ID = os.getenv("GRAPH_TENANT_ID", "")  
-GRAPH_CLIENT_ID = os.getenv("GRAPH_CLIENT_ID", "")  
-GRAPH_CLIENT_SECRET = os.getenv("GRAPH_CLIENT_SECRET", "")  
-  
-SYNC_USER_EMAILS = os.getenv("SYNC_USER_EMAILS", "")  # comma separated  
-SYNC_GROUP_IDS = os.getenv("SYNC_GROUP_IDS", "")      # comma separated  
+GRAPH_TENANT_ID = os.getenv("TENANT_ID", "")  
+GRAPH_CLIENT_ID = os.getenv("CLIENT_ID", "")  
+GRAPH_CLIENT_SECRET = os.getenv("CLIENT_SECRET", "")  
 
-
-
+SYNC_USER_EMAILS = [x.strip() for x in os.getenv("SYNC_USER_EMAILS", "").split(",") if x.strip()]  
+SYNC_GROUP_IDS = [x.strip() for x in os.getenv("SYNC_GROUP_IDS", "").split(",") if x.strip()]  
+ADMIN_GROUP_ID = os.getenv("ADMIN_GROUP_ID", "").strip()
   
 def get_blob_service_client() -> BlobServiceClient:  
     if BLOB_CONNECTION_STRING:  

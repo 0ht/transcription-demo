@@ -6,14 +6,7 @@ import msal
 import requests  
   
 from modules.company_storage import save_accounts  
-  
-GRAPH_TENANT_ID = os.getenv("TENANT_ID", "")  
-GRAPH_CLIENT_ID = os.getenv("CLIENT_ID", "")  
-GRAPH_CLIENT_SECRET = os.getenv("CLIENT_SECRET", "")  
-  
-SYNC_USER_EMAILS = [x.strip() for x in os.getenv("SYNC_USER_EMAILS", "").split(",") if x.strip()]  
-SYNC_GROUP_IDS = [x.strip() for x in os.getenv("SYNC_GROUP_IDS", "").split(",") if x.strip()]  
-ADMIN_GROUP_ID = os.getenv("ADMIN_GROUP_ID", "").strip()
+from modules.config import GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET, SYNC_USER_EMAILS, SYNC_GROUP_IDS, ADMIN_GROUP_ID
 
 
 GRAPH_SCOPE = ["https://graph.microsoft.com/.default"]  
