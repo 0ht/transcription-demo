@@ -14,7 +14,7 @@ def get_accessible_customer_ids(user_id: str, user_email: str, is_admin: bool) -
     result = []  
   
     for item in assignments:  
-        customer_id = str(item.get("customer_id", "")).strip()  
+        client_id = str(item.get("client_id", "")).strip()  
         owners = item.get("owners", []) or []  
   
         for owner in owners:  
@@ -22,23 +22,23 @@ def get_accessible_customer_ids(user_id: str, user_email: str, is_admin: bool) -
             owner_email = str(owner.get("user_email", "")).strip().lower()  
   
             if user_id and owner_id and user_id == owner_id:  
-                result.append(customer_id)  
+                result.append(client_id)  
                 break  
   
             if user_email and owner_email and user_email == owner_email:  
-                result.append(customer_id)  
+                result.append(client_id)  
                 break  
   
     return result  
   
   
-def user_can_access_customer(user_id: str, user_email: str, is_admin: bool, customer_id: str) -> bool:  
+def user_can_access_customer(user_id: str, user_email: str, is_admin: bool, client_id: str) -> bool:  
     if is_admin:  
         return True  
   
-    customer_id = (customer_id or "").strip()  
-    if not customer_id:  
+    client_id = (client_id or "").strip()  
+    if not client_id:  
         return False  
   
     accessible = get_accessible_customer_ids(user_id, user_email, is_admin)  
-    return customer_id in accessible  
+    return client_id in accessible  

@@ -27,7 +27,7 @@ def _ensure_container(container_name: str):
 def load_companies() -> List[Dict[str, str]]:  
     """  
     Blob上の companies.csv を読み込む  
-    想定列: customer_id, customer_name  
+    想定列: client_id, client_name, project_id, project_name
     """  
     try:  
         _ensure_container(MASTERDATA_CONTAINER_NAME)  
@@ -39,14 +39,18 @@ def load_companies() -> List[Dict[str, str]]:
         items: List[Dict[str, str]] = []  
   
         for row in reader:  
-            customer_id = (row.get("customer_id") or "").strip()  
-            customer_name = (row.get("customer_name") or "").strip()  
-            if not customer_id:  
+            client_id = (row.get("client_id") or "").strip()  
+            client_name = (row.get("client_name") or "").strip()  
+            project_id = (row.get("project_id") or "").strip()  
+            project_name = (row.get("project_name") or "").strip()  
+            if not client_id:  
                 continue  
   
             items.append({  
-                "customer_id": customer_id,  
-                "customer_name": customer_name,  
+                "client_id": client_id,  
+                "client_name": client_name,  
+                "project_id": project_id,  
+                "project_name": project_name,  
             })  
   
         return items  

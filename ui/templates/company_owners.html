@@ -266,8 +266,8 @@
       
       if (keyword) {  
         filtered = companies.filter(company => {  
-          const customerId = (company.customer_id || "").toLowerCase();  
-          const customerName = (company.customer_name || "").toLowerCase();  
+          const customerId = (company.client_id || "").toLowerCase();  
+          const customerName = (company.client_name || "").toLowerCase();  
           return customerId.includes(keyword) || customerName.includes(keyword);  
         });  
       }  
@@ -279,35 +279,35 @@
       
       for (const company of filtered) {  
         const div = document.createElement("div");  
-        div.className = "company-item" + (company.customer_id === selectedCustomerId ? " active" : "");  
+        div.className = "company-item" + (company.client_id === selectedCustomerId ? " active" : "");  
       
         const ownerText = (company.owners || [])  
           .map(x => x.user_name || x.user_email)  
           .join(", ");  
       
         div.innerHTML = `  
-          <div><strong>ID:</strong> ${escapeHtml(company.customer_id)}</div>  
-          <div style="margin-top:4px;"><strong>企業名:</strong> ${escapeHtml(company.customer_name || "")}</div>  
+          <div><strong>ID:</strong> ${escapeHtml(company.client_id)}</div>  
+          <div style="margin-top:4px;"><strong>企業名:</strong> ${escapeHtml(company.client_name || "")}</div>  
           <div style="margin-top:4px;color:#555;">所有者: ${escapeHtml(ownerText || "未設定")}</div>  
         `;  
-        div.onclick = () => selectCompany(company.customer_id);  
+        div.onclick = () => selectCompany(company.client_id);  
         el.appendChild(div);  
       }  
     }  
   
-    function selectCompany(customerId) {  
-      selectedCustomerId = customerId;  
+    function selectCompany(clientId) {  
+      selectedCustomerId = clientId;  
       renderCompanyList();  
   
-      const company = companies.find(x => x.customer_id === customerId);  
+      const company = companies.find(x => x.client_id === customerId);  
       if (!company) return;  
   
       selectedOwners = [...(company.owners || [])];  
   
       document.getElementById("editorEmpty").style.display = "none";  
       document.getElementById("editor").style.display = "block";  
-      document.getElementById("customerId").textContent = company.customer_id || "";  
-      document.getElementById("customerName").textContent = company.customer_name || "";  
+      document.getElementById("customerId").textContent = company.client_id || "";  
+      document.getElementById("customerName").textContent = company.client_name || "";  
   
       const updatedMeta = [];  
       if (company.updated_at) updatedMeta.push(`更新日時: ${company.updated_at}`);  

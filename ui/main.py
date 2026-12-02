@@ -1361,18 +1361,20 @@ async def api_admin_companies(request: Request):
     assignments = await run_in_threadpool(load_company_assignments)  
   
     assignment_map = {  
-        str(item.get("customer_id", "")).strip(): item  
+        str(item.get("client_id", "")).strip(): item  
         for item in assignments  
     }  
   
     items = []  
     for company in companies:  
-        customer_id = company.get("customer_id", "")  
-        assignment = assignment_map.get(customer_id, {})  
+        client_id = company.get("client_id", "")  
+        assignment = assignment_map.get(client_id, {})  
   
         items.append({  
-            "customer_id": customer_id,  
-            "customer_name": company.get("customer_name", ""),  
+            "client_id": client_id,  
+            "client_name": company.get("client_name", ""),  
+            "project_id": company.get("project_id", ""),  
+            "project_name": company.get("project_name", ""),  
             "owners": assignment.get("owners", []),  
             "updated_at": assignment.get("updated_at"),  
             "updated_by": assignment.get("updated_by", ""),  
@@ -1408,9 +1410,9 @@ async def api_admin_accounts_sync(request: Request):
 
 
 # 所有者保存
-@app.put("/api/admin/companies/{customer_id}/owners")  
+@app.put("/api/admin/companies/{client_id}/owners")  
 async def api_update_company_owners(  
-    customer_id: str,  
+    client_id: str,  
     req: UpdateCompanyOwnersRequest,  
     request: Request,  
 ):  
@@ -1418,7 +1420,7 @@ async def api_update_company_owners(
   
     companies = await run_in_threadpool(load_companies)  
     company = next(  
-        (x for x in companies if str(x.get("customer_id", "")).strip() == str(customer_id).strip()),  
+        (x for x in companies if str(x.get("client_id", "")).strip() == str(client_id).strip()),  
         None  
     )  
     if not company:  
@@ -1483,8 +1485,8 @@ async def api_update_company_owners(
   
         updated = False  
         for item in assignments:  
-            if str(item.get("customer_id", "")).strip() == str(customer_id).strip():  
-                item["customer_id"] = customer_id  
+            if str(item.get("client_id", "")).strip() == str(client_id).strip():  
+                item["client_id"] = client_id  
                 item["owners"] = normalized_owners  
                 item["updated_at"] = now_iso  
                 item["updated_by"] = admin.user_email  
@@ -1493,7 +1495,7 @@ async def api_update_company_owners(
   
         if not updated:  
             assignments.append({  
-                "customer_id": customer_id,  
+                "client_id": client_id,  
                 "owners": normalized_owners,  
                 "updated_at": now_iso,  
                 "updated_by": admin.user_email,  
@@ -1503,7 +1505,7 @@ async def api_update_company_owners(
   
     return {  
         "status": "ok",  
-        "customer_id": customer_id,  
-        "customer_name": company.get("customer_name", ""),  
+        "client_id": client_id,  
+        "client_name": company.get("client_name", ""),  
         "owners": normalized_owners,  
     }  
