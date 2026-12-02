@@ -1,0 +1,489 @@
+<!DOCTYPE html>  
+<html lang="ja">  
+<head>  
+  <meta charset="UTF-8" />  
+  <title>企業所有者管理</title>  
+  <style>  
+    body {  
+      font-family: sans-serif;  
+      margin: 24px;  
+    }  
+  
+    h1 {  
+      margin-bottom: 16px;  
+    }  
+  
+    .layout {  
+      display: grid;  
+      grid-template-columns: 1fr 1fr;  
+      gap: 24px;  
+    }  
+  
+    .panel {  
+      border: 1px solid #ccc;  
+      border-radius: 12px;  
+      padding: 20px;  
+      background: #fff;  
+    }  
+  
+    .company-list {  
+      max-height: 600px;  
+      overflow: auto;  
+      border: 1px solid #ddd;  
+      border-radius: 8px;  
+    }  
+  
+    .company-item {  
+      padding: 12px;  
+      border-bottom: 1px solid #eee;  
+      cursor: pointer;  
+    }  
+  
+    .company-item:hover {  
+      background: #f7f7f7;  
+    }  
+  
+    .company-item.active {  
+      background: #eaf3ff;  
+    }  
+  
+    .meta {  
+      color: #666;  
+      font-size: 12px;  
+      margin-top: 8px;  
+      line-height: 1.6;  
+    }  
+  
+    .message {  
+      margin-top: 10px;  
+      color: green;  
+    }  
+  
+    .error {  
+      margin-top: 10px;  
+      color: red;  
+    }  
+  
+    .section-title {  
+      font-weight: bold;  
+      margin-top: 20px;  
+      margin-bottom: 8px;  
+    }  
+  
+    .search-box {  
+      width: 100%;  
+      padding: 10px;  
+      box-sizing: border-box;  
+      border: 1px solid #bbb;  
+      border-radius: 8px;  
+      font-size: 14px;  
+    }  
+  
+    .search-results {  
+      margin-top: 8px;  
+      border: 1px solid #ddd;  
+      border-radius: 8px;  
+      max-height: 220px;  
+      overflow: auto;  
+      background: #fff;  
+    }  
+  
+    .search-result-item {  
+      padding: 10px 12px;  
+      border-bottom: 1px solid #eee;  
+      cursor: pointer;  
+    }  
+  
+    .search-result-item:hover {  
+      background: #f7faff;  
+    }  
+  
+    .search-result-item:last-child {  
+      border-bottom: none;  
+    }  
+  
+    .assigned-list {  
+      margin-top: 8px;  
+      border: 1px solid #ddd;  
+      border-radius: 8px;  
+      background: #fff;  
+      min-height: 80px;  
+    }  
+  
+    .assigned-item {  
+      display: flex;  
+      justify-content: space-between;  
+      align-items: center;  
+      gap: 12px;  
+      padding: 12px;  
+      border-bottom: 1px solid #eee;  
+    }  
+  
+    .assigned-item:last-child {  
+      border-bottom: none;  
+    }  
+  
+    .assigned-name {  
+      font-weight: bold;  
+    }  
+  
+    .assigned-mail {  
+      color: #555;  
+      font-size: 13px;  
+      margin-top: 2px;  
+    }  
+  
+    .buttons {  
+      margin-top: 20px;  
+      display: flex;  
+      gap: 8px;  
+    }  
+  
+    button {  
+      padding: 8px 14px;  
+      border: 1px solid #999;  
+      border-radius: 6px;  
+      background: #fff;  
+      cursor: pointer;  
+    }  
+  
+    button:hover {  
+      background: #f3f3f3;  
+    }  
+  
+    .muted {  
+      color: #777;  
+      font-size: 13px;  
+    }  
+  
+    .toolbar {  
+      margin-bottom: 16px;  
+    }  
+  </style>  
+</head>  
+<body>  
+  <h1>企業所有者管理</h1>  
+  
+  <div class="toolbar">  
+    <button type="button" onclick="syncAccounts()">Entra ID からアカウント同期</button>  
+  </div>  
+  
+  <div class="layout">  
+    <div class="panel">  
+      <h2>企業一覧</h2>  
+      
+      <input  
+        id="companySearchInput"  
+        class="search-box"  
+        type="text"  
+        placeholder="企業IDまたは企業名で検索"  
+        oninput="renderCompanyList()"  
+        style="margin-bottom: 12px;"  
+      />  
+      
+      <div id="companyList" class="company-list"></div>  
+    </div>  
+  
+    <div class="panel">  
+      <h2>所有者編集</h2>  
+  
+      <div id="editorEmpty">左から企業を選択してください。</div>  
+  
+      <div id="editor" style="display:none;">  
+        <div><strong>ID:</strong> <span id="customerId"></span></div>  
+        <div style="margin-top:6px;"><strong>企業名:</strong> <span id="customerName"></span></div>  
+  
+        <div class="section-title">所有者追加</div>  
+        <input  
+          id="ownerSearchInput"  
+          class="search-box"  
+          type="text"  
+          placeholder="名前またはメールアドレスで検索"  
+          oninput="renderSearchResults()"  
+        />  
+        <div id="searchResults" class="search-results"></div>  
+  
+        <div class="section-title">現在アサインされているユーザー</div>  
+        <div id="assignedOwners" class="assigned-list"></div>  
+  
+        <div class="meta" id="updatedMeta"></div>  
+  
+        <div class="buttons">  
+          <button type="button" onclick="saveOwners()">保存</button>  
+          <button type="button" onclick="reloadAll()">再読込</button>  
+        </div>  
+  
+        <div id="message" class="message"></div>  
+        <div id="error" class="error"></div>  
+      </div>  
+    </div>  
+  </div>  
+  
+  <script>  
+    let companies = [];  
+    let accounts = [];  
+    let selectedCustomerId = null;  
+    let selectedOwners = [];  
+  
+    function escapeHtml(str) {  
+      return String(str || "")  
+        .replaceAll("&", "&amp;")  
+        .replaceAll("<", "&lt;")  
+        .replaceAll(">", "&gt;")  
+        .replaceAll('"', "&quot;")  
+        .replaceAll("'", "&#039;");  
+    }  
+  
+    async function fetchJson(url, options) {  
+      const res = await fetch(url, options);  
+      const data = await res.json().catch(() => ({}));  
+      if (!res.ok) {  
+        throw new Error(data.detail || `HTTP ${res.status}`);  
+      }  
+      return data;  
+    }  
+  
+    async function loadCompanies() {  
+      const data = await fetchJson("/api/admin/companies");  
+      companies = data.items || [];  
+      renderCompanyList();  
+    }  
+  
+    async function loadAccounts() {  
+      const data = await fetchJson("/api/admin/accounts");  
+      accounts = data.items || [];  
+    }  
+  
+    function renderCompanyList() {  
+      const el = document.getElementById("companyList");  
+      el.innerHTML = "";  
+      
+      const keyword = (document.getElementById("companySearchInput")?.value || "")  
+        .trim()  
+        .toLowerCase();  
+      
+      let filtered = companies;  
+      
+      if (keyword) {  
+        filtered = companies.filter(company => {  
+          const customerId = (company.customer_id || "").toLowerCase();  
+          const customerName = (company.customer_name || "").toLowerCase();  
+          return customerId.includes(keyword) || customerName.includes(keyword);  
+        });  
+      }  
+      
+      if (!filtered.length) {  
+        el.innerHTML = `<div class="company-item muted">該当する企業がありません。</div>`;  
+        return;  
+      }  
+      
+      for (const company of filtered) {  
+        const div = document.createElement("div");  
+        div.className = "company-item" + (company.customer_id === selectedCustomerId ? " active" : "");  
+      
+        const ownerText = (company.owners || [])  
+          .map(x => x.user_name || x.user_email)  
+          .join(", ");  
+      
+        div.innerHTML = `  
+          <div><strong>ID:</strong> ${escapeHtml(company.customer_id)}</div>  
+          <div style="margin-top:4px;"><strong>企業名:</strong> ${escapeHtml(company.customer_name || "")}</div>  
+          <div style="margin-top:4px;color:#555;">所有者: ${escapeHtml(ownerText || "未設定")}</div>  
+        `;  
+        div.onclick = () => selectCompany(company.customer_id);  
+        el.appendChild(div);  
+      }  
+    }  
+  
+    function selectCompany(customerId) {  
+      selectedCustomerId = customerId;  
+      renderCompanyList();  
+  
+      const company = companies.find(x => x.customer_id === customerId);  
+      if (!company) return;  
+  
+      selectedOwners = [...(company.owners || [])];  
+  
+      document.getElementById("editorEmpty").style.display = "none";  
+      document.getElementById("editor").style.display = "block";  
+      document.getElementById("customerId").textContent = company.customer_id || "";  
+      document.getElementById("customerName").textContent = company.customer_name || "";  
+  
+      const updatedMeta = [];  
+      if (company.updated_at) updatedMeta.push(`更新日時: ${company.updated_at}`);  
+      if (company.updated_by) updatedMeta.push(`更新者: ${company.updated_by}`);  
+      document.getElementById("updatedMeta").textContent = updatedMeta.join(" / ");  
+  
+      document.getElementById("ownerSearchInput").value = "";  
+      document.getElementById("message").textContent = "";  
+      document.getElementById("error").textContent = "";  
+  
+      renderAssignedOwners();  
+      renderSearchResults();  
+    }  
+  
+    function getOwnerKey(owner) {  
+      return (owner.user_id || "").trim() || (owner.user_email || "").trim().toLowerCase();  
+    }  
+  
+    function isAlreadyAssigned(account) {  
+      const accountKey = (account.user_id || "").trim() || (account.user_email || "").trim().toLowerCase();  
+      return selectedOwners.some(owner => getOwnerKey(owner) === accountKey);  
+    }  
+  
+    function renderAssignedOwners() {  
+      const area = document.getElementById("assignedOwners");  
+      area.innerHTML = "";  
+  
+      if (!selectedOwners.length) {  
+        area.innerHTML = `<div style="padding:12px;" class="muted">まだ所有者は割り当てられていません。</div>`;  
+        return;  
+      }  
+  
+      for (const owner of selectedOwners) {  
+        const row = document.createElement("div");  
+        row.className = "assigned-item";  
+  
+        row.innerHTML = `  
+          <div>  
+            <div class="assigned-name">${escapeHtml(owner.user_name || "(no name)")}</div>  
+            <div class="assigned-mail">${escapeHtml(owner.user_email || "")}</div>  
+          </div>  
+          <div>  
+            <button type="button">削除</button>  
+          </div>  
+        `;  
+  
+        row.querySelector("button").onclick = () => {  
+          removeOwner(owner);  
+        };  
+  
+        area.appendChild(row);  
+      }  
+    }  
+  
+    function renderSearchResults() {  
+      const area = document.getElementById("searchResults");  
+      const keyword = (document.getElementById("ownerSearchInput").value || "").trim().toLowerCase();  
+  
+  
+      if (!keyword) {  
+        area.innerHTML = `<div class="search-result-item muted">名前またはメールアドレスを入力してください。</div>`;  
+        return;  
+      }  
+  
+      let filtered = accounts.filter(acc => !isAlreadyAssigned(acc));  
+      filtered = filtered.filter(acc => {  
+        const name = (acc.user_name || "").toLowerCase();  
+        const email = (acc.user_email || "").toLowerCase();  
+        return name.includes(keyword) || email.includes(keyword);  
+      });  
+  
+      filtered = filtered.slice(0, 50);  
+  
+      if (!filtered.length) {  
+        area.innerHTML = `<div class="search-result-item muted">該当する候補がありません。</div>`;  
+        return;  
+      }  
+  
+      area.innerHTML = "";  
+  
+      for (const acc of filtered) {  
+        const div = document.createElement("div");  
+        div.className = "search-result-item";  
+        div.innerHTML = `  
+          <div><strong>${escapeHtml(acc.user_name || "(no name)")}</strong></div>  
+          <div class="muted">${escapeHtml(acc.user_email || "")}</div>  
+        `;  
+        div.onclick = () => addOwner(acc);  
+        area.appendChild(div);  
+      }  
+    }  
+  
+    function addOwner(account) {  
+      if (isAlreadyAssigned(account)) {  
+        return;  
+      }  
+  
+      selectedOwners.push({  
+        user_id: account.user_id || "",  
+        user_email: account.user_email || "",  
+        user_name: account.user_name || "",  
+      });  
+  
+      renderAssignedOwners();  
+      renderSearchResults();  
+    }  
+  
+    function removeOwner(ownerToRemove) {  
+      const removeKey = getOwnerKey(ownerToRemove);  
+      selectedOwners = selectedOwners.filter(owner => getOwnerKey(owner) !== removeKey);  
+      renderAssignedOwners();  
+      renderSearchResults();  
+    }  
+  
+    async function saveOwners() {  
+      try {  
+        document.getElementById("message").textContent = "";  
+        document.getElementById("error").textContent = "";  
+  
+        if (!selectedCustomerId) {  
+          throw new Error("企業が選択されていません");  
+        }  
+  
+        const data = await fetchJson(`/api/admin/companies/${encodeURIComponent(selectedCustomerId)}/owners`, {  
+          method: "PUT",  
+          headers: {  
+            "Content-Type": "application/json"  
+          },  
+          body: JSON.stringify({  
+            owners: selectedOwners  
+          })  
+        });  
+  
+        document.getElementById("message").textContent = "保存しました";  
+        await reloadAll();  
+        selectCompany(selectedCustomerId);  
+      } catch (e) {  
+        document.getElementById("error").textContent = e.message || String(e);  
+      }  
+    }  
+  
+    async function syncAccounts() {  
+      try {  
+        document.getElementById("message").textContent = "";  
+        document.getElementById("error").textContent = "";  
+  
+        const data = await fetchJson("/api/admin/accounts/sync", {  
+          method: "POST"  
+        });  
+  
+        document.getElementById("message").textContent = `同期しました (${data.count}件)`;  
+        await reloadAll();  
+  
+        if (selectedCustomerId) {  
+          selectCompany(selectedCustomerId);  
+        }  
+      } catch (e) {  
+        document.getElementById("error").textContent = e.message || String(e);  
+      }  
+    }  
+  
+    async function reloadAll() {  
+      await loadAccounts();  
+      await loadCompanies();  
+    }  
+  
+    (async () => {  
+      try {  
+        await reloadAll();  
+      } catch (e) {  
+        document.body.insertAdjacentHTML(  
+          "beforeend",  
+          `<div class="error">${escapeHtml(e.message || String(e))}</div>`  
+        );  
+      }  
+    })();  
+  </script>  
+</body>  
+</html>  
