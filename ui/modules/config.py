@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from azure.identity import DefaultAzureCredential,get_bearer_token_provider
 from openai import AzureOpenAI, AsyncOpenAI
 from azure.storage.blob import BlobServiceClient  
+from azure.storage.queue import QueueServiceClient  
 from azure.search.documents import SearchClient  
 from azure.core.credentials import AzureKeyCredential  
   
@@ -47,6 +48,8 @@ realtime_model = require_env("REALTIME_MODEL")
 input_transcription_model = os.getenv(
     "INPUT_TRANSCRIPTION_MODEL", os.getenv("WHISPER_MODEL", "whisper")
 )
+
+whisper_model = os.getenv("WHISPER_MODEL", "whisper")  
   
   
 def list_available_llm_models() -> list[str]:  
@@ -160,7 +163,6 @@ ADI_MODEL = os.environ.get("ADI_MODEL","")
 
 
 
-
 # -----------------------------  
 # Blob Storage  
 # -----------------------------  
@@ -180,6 +182,31 @@ CONTAINER_PROCESSED = os.getenv("CONTAINER_PROCESSED", "processed")
 
 UPLOAD_CONTAINER_NAME = os.getenv("UPLOAD_CONTAINER_NAME", "upload")  
 CHUNK_CONTAINER_NAME = os.getenv("CHUNK_CONTAINER_NAME", "chunk")  
+
+
+QUEUE_BLOB_EVENTS = os.getenv("QUEUE_BLOB_EVENTS", "blob-events")  
+
+
+# アカウント-企業紐づけ管理用
+MASTERDATA_CONTAINER_NAME = os.getenv("MASTERDATA_CONTAINER_NAME", "mit-master")  
+COMPANIES_CSV_BLOB_NAME = os.getenv("COMPANIES_CSV_BLOB_NAME", "companies.csv")  
+ACCOUNTS_JSON_BLOB_NAME = os.getenv("ACCOUNTS_JSON_BLOB_NAME", "accounts.json")  
+COMPANY_ASSIGNMENTS_BLOB_NAME = os.getenv("COMPANY_ASSIGNMENTS_BLOB_NAME", "company_assignments.json")  
+
+
+
+
+# -----------------------------  
+# Entra ID 
+# -----------------------------  
+GRAPH_TENANT_ID = os.getenv("GRAPH_TENANT_ID", "")  
+GRAPH_CLIENT_ID = os.getenv("GRAPH_CLIENT_ID", "")  
+GRAPH_CLIENT_SECRET = os.getenv("GRAPH_CLIENT_SECRET", "")  
+  
+SYNC_USER_EMAILS = os.getenv("SYNC_USER_EMAILS", "")  # comma separated  
+SYNC_GROUP_IDS = os.getenv("SYNC_GROUP_IDS", "")      # comma separated  
+
+
 
   
 def get_blob_service_client() -> BlobServiceClient:  
@@ -225,7 +252,6 @@ def get_queue_service_client() -> QueueServiceClient:
 def get_queue_client(queue_name: str):  
     service = get_queue_service_client()  
     return service.get_queue_client(queue_name)  
- 
 
 
 # グループ設定

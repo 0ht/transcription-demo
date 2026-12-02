@@ -65,6 +65,21 @@ from modules.auth import (
 )  
 
 
+import asyncio  
+import datetime  
+from pydantic import BaseModel  
+  
+from modules.company_storage import (  
+    load_companies,  
+    load_accounts,  
+    save_accounts,  
+    load_company_assignments,  
+    save_company_assignments,  
+)  
+
+from modules.account_sync import sync_accounts_from_entra  
+
+
 app = FastAPI()  
   
 app.mount("/static", StaticFiles(directory="static"), name="static")  
@@ -94,7 +109,7 @@ def get_user_group():
 # それ以外
 ## topページでアクセス許可なしメッセージ表示
 
-
+company_assignment_lock = asyncio.Lock()  
 
 class AnalyzeRequest(BaseModel):  
     prompt_set_name: str = "default"  
@@ -127,6 +142,16 @@ class DocumentChatRequest(BaseModel):
     search_mode: str = "semantic_hybrid"  
     top_k: int = 5  
     use_query_rewrite: bool = True  
+
+
+
+class CompanyOwnerItem(BaseModel):  
+    user_id: str = ""  
+    user_email: str  
+    user_name: str = ""  
+  
+class UpdateCompanyOwnersRequest(BaseModel):  
+    owners: List[CompanyOwnerItem]  
 
   
 # session_id ごとに独立管理  
@@ -293,6 +318,8 @@ async def websocket_audio_ingest(websocket: WebSocket, session_id: str):
   
             if "bytes" in message and message["bytes"] is not None:  
                 chunk = message["bytes"]  
+                print(f"[ws] bytes received: {len(chunk)}, head={list(chunk[:16])}")  
+  
                 await session.ingest_audio_chunk(chunk)  
   
                 await websocket.send_json({  
@@ -1304,4 +1331,179 @@ async def api_delete_prompt_set(prompt_set_name: str, request: Request):
     except ValueError as e:  
         raise HTTPException(status_code=400, detail=str(e))  
     except Exception as e:  
-        raise HTTPException(status_code=500, detail=f"failed to delete prompt: {str(e)}")  
+        raise HTTPException(status_code=500, detail=f"failed to delete prompt: {str(e)}") 
+
+
+
+
+#TODO:履歴は自身の担当企業様のものだけ見れる。自分のものだけ見るチェックボックス用意
+#TODO:担当者管理ページ新設＋ルート追加。Blob上のCSV参照 
+
+
+# 管理ページ移動
+@app.get("/company-owners", response_class=HTMLResponse)  
+async def company_owners_page(request: Request):  
+    require_admin(request)  
+    return templates.TemplateResponse(  
+        request=request,  
+        name="company_owners.html",  
+        context={"request": request},  
+    )  
+
+# 企業一覧取得
+@app.get("/api/admin/companies")  
+async def api_admin_companies(request: Request):  
+    require_admin(request)  
+
+    print("Loading companies and assignments...")
+  
+    companies = await run_in_threadpool(load_companies)  
+    assignments = await run_in_threadpool(load_company_assignments)  
+  
+    assignment_map = {  
+        str(item.get("customer_id", "")).strip(): item  
+        for item in assignments  
+    }  
+  
+    items = []  
+    for company in companies:  
+        customer_id = company.get("customer_id", "")  
+        assignment = assignment_map.get(customer_id, {})  
+  
+        items.append({  
+            "customer_id": customer_id,  
+            "customer_name": company.get("customer_name", ""),  
+            "owners": assignment.get("owners", []),  
+            "updated_at": assignment.get("updated_at"),  
+            "updated_by": assignment.get("updated_by", ""),  
+        })  
+  
+    return {"items": items}  
+
+
+
+# アカウント一覧取得
+@app.get("/api/admin/accounts")  
+async def api_admin_accounts(request: Request):  
+
+    print("Loading accounts...")
+    require_admin(request)  
+    items = await run_in_threadpool(load_accounts)  
+    return {"items": items}  
+
+
+# アカウント同期（Entra IDから取得して更新）
+@app.post("/api/admin/accounts/sync")  
+async def api_admin_accounts_sync(request: Request):  
+    require_admin(request)  
+    try:  
+        items = await run_in_threadpool(sync_accounts_from_entra)  
+        return {  
+            "status": "ok",  
+            "count": len(items),  
+            "items": items,  
+        }  
+    except Exception as e:  
+        raise HTTPException(status_code=500, detail=f"account sync failed: {str(e)}")  
+
+
+# 所有者保存
+@app.put("/api/admin/companies/{customer_id}/owners")  
+async def api_update_company_owners(  
+    customer_id: str,  
+    req: UpdateCompanyOwnersRequest,  
+    request: Request,  
+):  
+    admin = require_admin(request)  
+  
+    companies = await run_in_threadpool(load_companies)  
+    company = next(  
+        (x for x in companies if str(x.get("customer_id", "")).strip() == str(customer_id).strip()),  
+        None  
+    )  
+    if not company:  
+        raise HTTPException(status_code=404, detail="company not found")  
+  
+    accounts = await run_in_threadpool(load_accounts)  
+  
+    normalized_accounts = []  
+    for a in accounts:  
+        normalized_accounts.append({  
+            "user_id": str(a.get("user_id", "")).strip(),  
+            "user_email": str(a.get("user_email", "")).strip().lower(),  
+            "user_name": str(a.get("user_name", "")).strip(),  
+            "source": a.get("source", ""),  
+        })  
+  
+    normalized_owners = []  
+    seen_keys = set()  
+  
+    for owner in req.owners:  
+        req_user_id = (owner.user_id or "").strip()  
+        req_user_email = (owner.user_email or "").strip().lower()  
+  
+        if not req_user_id and not req_user_email:  
+            continue  
+  
+        matched = None  
+  
+        if req_user_id:  
+            matched = next(  
+                (x for x in normalized_accounts if x["user_id"] and x["user_id"] == req_user_id),  
+                None  
+            )  
+  
+        if not matched and req_user_email:  
+            matched = next(  
+                (x for x in normalized_accounts if x["user_email"] and x["user_email"] == req_user_email),  
+                None  
+            )  
+  
+        if not matched:  
+            raise HTTPException(  
+                status_code=400,  
+                detail=f"unknown account: {req_user_email or req_user_id}"  
+            )  
+  
+        key = matched["user_id"] or matched["user_email"]  
+        if key in seen_keys:  
+            continue  
+        seen_keys.add(key)  
+  
+        normalized_owners.append({  
+            "user_id": matched["user_id"],  
+            "user_email": matched["user_email"],  
+            "user_name": matched["user_name"],  
+        })  
+  
+    async with company_assignment_lock:  
+        assignments = await run_in_threadpool(load_company_assignments)  
+  
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()  
+  
+        updated = False  
+        for item in assignments:  
+            if str(item.get("customer_id", "")).strip() == str(customer_id).strip():  
+                item["customer_id"] = customer_id  
+                item["owners"] = normalized_owners  
+                item["updated_at"] = now_iso  
+                item["updated_by"] = admin.user_email  
+                updated = True  
+                break  
+  
+        if not updated:  
+            assignments.append({  
+                "customer_id": customer_id,  
+                "owners": normalized_owners,  
+                "updated_at": now_iso,  
+                "updated_by": admin.user_email,  
+            })  
+  
+        await run_in_threadpool(save_company_assignments, assignments)  
+  
+    return {  
+        "status": "ok",  
+        "customer_id": customer_id,  
+        "customer_name": company.get("customer_name", ""),  
+        "owners": normalized_owners,  
+    }  

@@ -52,12 +52,18 @@ class RealtimeMeetingSession:
   
         async with self.lock:  
             self.transcript_events.append(payload)  
-  
+
     async def _append_partial_transcript(self, text: str, item_id: str = ""):
         async with self.lock:  
             self._partial_by_item[item_id] = self._partial_by_item.get(item_id, "") + text
             self.partial_transcript = "".join(self._partial_by_item.values())
-  
+
+    async def _set_partial_transcript(self, text: str):  
+        async with self.lock:  
+            self.partial_transcript = (text or "").strip()  
+
+
+
     async def _clear_partial_transcript(self, item_id: Optional[str] = None):
         async with self.lock:  
             if item_id is None:
@@ -303,6 +309,18 @@ class RealtimeMeetingSession:
                         extra={"event_type": event_type},  
                     )  
   
+                elif event_type == "conversation.item.input_audio_transcription.failed":  
+                    error_obj = getattr(event, "error", None)  
+                    item_id = getattr(event, "item_id", None)  
+                    print(f"[rt] transcription failed: item_id={item_id}, error={error_obj!r}")  
+                    print(f"[rt] failed raw event: {event!r}")  
+                    await self._append_event(  
+                        f"[transcription failed] item_id={item_id} error={error_obj}",  
+                        source="system",  
+                        extra={"event_type": event_type},  
+                    )  
+
+
                 else:  
                     # 必要に応じて debug を残す  
                     pass  

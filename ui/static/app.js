@@ -5,6 +5,7 @@ let ws = null;
 let viewingHistoryItemId = null;  
   
 let mediaStream = null;  
+let displayStream = null; 
 let audioContext = null;  
 let sourceNode = null;  
 let processorNode = null;  
@@ -1038,21 +1039,32 @@ async function startMic() {
     await connectWebSocket();  
   
     mediaStream = await navigator.mediaDevices.getUserMedia({  
-      audio: {  
-        channelCount: 1,  
-        echoCancellation: true,  
-        noiseSuppression: true,  
-        autoGainControl: true  
-      }  
-    });  
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+
+    // 会議の音声(タブ or システム音声)
+    displayStream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,   // video:true が必要なブラウザが多い
+      audio: true
+    });
+    if (displayStream.getAudioTracks().length === 0) {
+      alert("共有時に「音声を共有」にチェックしてください");
+    }
   
     audioContext = new (window.AudioContext || window.webkitAudioContext)();  
     await audioContext.resume();  
   
-    console.log("audioContext.sampleRate =", audioContext.sampleRate);  
-  
-    sourceNode = audioContext.createMediaStreamSource(mediaStream);  
+    const mixNode = audioContext.createGain();
+    audioContext.createMediaStreamSource(mediaStream).connect(mixNode);
+    if (displayStream.getAudioTracks().length > 0) {
+      audioContext.createMediaStreamSource(
+        new MediaStream(displayStream.getAudioTracks())
+      ).connect(mixNode);
+    }
+
     processorNode = audioContext.createScriptProcessor(4096, 1, 1);  
+    mixNode.connect(processorNode);
+    processorNode.connect(audioContext.destination);
   
     const targetSampleRate = 24000;  
     let debugCount = 0;  
@@ -1124,6 +1136,11 @@ async function stopMic() {
       mediaStream.getTracks().forEach(track => track.stop());  
       mediaStream = null;  
     }  
+
+
+    if (displaySourceNode) { try { displaySourceNode.disconnect(); } catch (_) {} displaySourceNode = null; }
+    if (displayStream) { displayStream.getTracks().forEach(t => t.stop()); displayStream = null; }
+
   
     isMicRecording = false;  
     setMicStatus("mic stopped");  
