@@ -6,7 +6,7 @@ import msal
 import requests  
   
 from modules.company_storage import save_accounts  
-from modules.config import GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET, SYNC_USER_EMAILS, SYNC_GROUP_IDS, ADMIN_GROUP_ID
+from modules.config import GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET, SYNC_USER_EMAILS, USER_GROUP_ID, ADMIN_GROUP_ID
 
 
 GRAPH_SCOPE = ["https://graph.microsoft.com/.default"]  
@@ -88,7 +88,7 @@ def sync_accounts_from_entra() -> List[Dict[str, Any]]:
         except Exception as e:  
             print(f"[account_sync] user sync failed: {email}: {e}")  
   
-    for group_id in SYNC_GROUP_IDS:  
+    for group_id in [USER_GROUP_ID, ADMIN_GROUP_ID]:  
         try:  
             collected.extend(_get_group_members(group_id, token))  
         except Exception as e:  

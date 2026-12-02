@@ -204,9 +204,14 @@ GRAPH_CLIENT_ID = os.getenv("CLIENT_ID", "")
 GRAPH_CLIENT_SECRET = os.getenv("CLIENT_SECRET", "")  
 
 SYNC_USER_EMAILS = [x.strip() for x in os.getenv("SYNC_USER_EMAILS", "").split(",") if x.strip()]  
-SYNC_GROUP_IDS = [x.strip() for x in os.getenv("SYNC_GROUP_IDS", "").split(",") if x.strip()]  
-ADMIN_GROUP_ID = os.getenv("ADMIN_GROUP_ID", "").strip()
-  
+
+# グループ設定
+TEST_GROUP = os.getenv("TEST_GROUP", "").strip().lower()  # admin / user / "" 
+ADMIN_GROUP_ID = os.getenv("ADMIN_GROUP_ID", "").strip()  #全画面、文字おこし、担当者様⇔取引先様関連など別の画面まで見える
+USER_GROUP_ID = os.getenv("USER_GROUP_ID", "").strip()  #リアルタイム文字おこし画面にアクセスできる方
+
+
+
 def get_blob_service_client() -> BlobServiceClient:  
     if BLOB_CONNECTION_STRING:  
         return BlobServiceClient.from_connection_string(BLOB_CONNECTION_STRING)  
@@ -251,8 +256,3 @@ def get_queue_client(queue_name: str):
     service = get_queue_service_client()  
     return service.get_queue_client(queue_name)  
 
-
-# グループ設定
-TEST_GROUP = os.getenv("TEST_GROUP", "").strip().lower()  # admin / user / ""  
-ADMIN_GROUP_ID = os.getenv("ADMIN_GROUP_ID", "").strip()  
-USER_GROUP_ID = os.getenv("USER_GROUP_ID", "").strip()  
