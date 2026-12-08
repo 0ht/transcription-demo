@@ -8,6 +8,7 @@ let mediaStream = null;
 let displayStream = null; 
 let audioContext = null;  
 let sourceNode = null;  
+let displaySourceNode = null;
 let processorNode = null;  
   
 let transcriptPollingTimer = null;  
@@ -1054,18 +1055,22 @@ async function startMic() {
     audioContext = new (window.AudioContext || window.webkitAudioContext)();  
     await audioContext.resume();  
   
-    const mixNode = audioContext.createGain();
-    audioContext.createMediaStreamSource(mediaStream).connect(mixNode);
-    if (displayStream.getAudioTracks().length > 0) {
-      audioContext.createMediaStreamSource(
-        new MediaStream(displayStream.getAudioTracks())
-      ).connect(mixNode);
-    }
-
+    const mixNode = audioContext.createGain();  
+      
+    sourceNode = audioContext.createMediaStreamSource(mediaStream);  
+    sourceNode.connect(mixNode);  
+      
+    if (displayStream.getAudioTracks().length > 0) {  
+      displaySourceNode = audioContext.createMediaStreamSource(  
+        new MediaStream(displayStream.getAudioTracks())  
+      );  
+      displaySourceNode.connect(mixNode);  
+    }  
+      
     processorNode = audioContext.createScriptProcessor(4096, 1, 1);  
-    mixNode.connect(processorNode);
-    processorNode.connect(audioContext.destination);
-  
+    mixNode.connect(processorNode);  
+    processorNode.connect(audioContext.destination);    
+
     const targetSampleRate = 24000;  
     let debugCount = 0;  
   
@@ -1092,10 +1097,7 @@ async function startMic() {
   
       ws.send(pcm16);  
     };  
-  
-    sourceNode.connect(processorNode);  
-    processorNode.connect(audioContext.destination);  
-  
+    
     isMicRecording = true;  
     captureError = null;
     setMicStatus(`recording pcm ${audioContext.sampleRate}Hz -> 24000Hz`);  
@@ -1114,11 +1116,12 @@ async function startMic() {
 }  
   
 async function stopMic() {  
-  isMicRecording = false;
+  isMicRecording = false;  
+  
   try {  
     if (processorNode) {  
-      try { processorNode.disconnect(); } catch (_) {}  
       processorNode.onaudioprocess = null;  
+      try { processorNode.disconnect(); } catch (_) {}  
       processorNode = null;  
     }  
   
@@ -1127,30 +1130,32 @@ async function stopMic() {
       sourceNode = null;  
     }  
   
-    if (audioContext) {  
-      try { await audioContext.close(); } catch (_) {}  
-      audioContext = null;  
+    if (displaySourceNode) {  
+      try { displaySourceNode.disconnect(); } catch (_) {}  
+      displaySourceNode = null;  
     }  
   
     if (mediaStream) {  
       mediaStream.getTracks().forEach(track => track.stop());  
       mediaStream = null;  
     }  
-
-
-    if (displaySourceNode) { try { displaySourceNode.disconnect(); } catch (_) {} displaySourceNode = null; }
-    if (displayStream) { displayStream.getTracks().forEach(t => t.stop()); displayStream = null; }
-
   
-    isMicRecording = false;  
+    if (displayStream) {  
+      displayStream.getTracks().forEach(track => track.stop());  
+      displayStream = null;  
+    }  
+  
+    if (audioContext) {  
+      try { await audioContext.close(); } catch (_) {}  
+      audioContext = null;  
+    }  
+  
     setMicStatus("mic stopped");  
-  } catch (e) {  
-    alert("録音停止に失敗しました\n" + e.message);  
   } finally {  
     updateButtonStates();  
   }  
 }  
-  
+
 async function commitAudio() {  
   try {  
     if (!ws || ws.readyState !== WebSocket.OPEN) {  
