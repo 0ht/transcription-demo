@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ナレッジ検索チャット</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-title-area">
+      <h1>ナレッジ検索チャット</h1>
+      <div class="header-status">
+        <span id="ragStatus" role="status" aria-live="polite">Azure AI Search を使ってナレッジに質問</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a href="/"><button class="secondary" type="button">会話支援へ</button></a>
+      <a href="/documents"><button class="secondary" type="button">文書一覧</button></a>
+      <a href="/ocr"><button class="secondary" type="button">OCR</button></a>
+    </div>
+  </header>
+
+  <div class="app-shell" style="grid-template-columns: minmax(0, 1fr);">
+    <main class="chat-main">
+      <div class="chat-topbar">
+        <div>
+          <div class="chat-context-label">検索対象</div>
+          <div class="chat-context-title">Azure AI Search の全ナレッジ</div>
+        </div>
+        <button id="clearRagChatBtn" class="secondary" type="button">会話をクリア</button>
+      </div>
+
+      <div id="ragMessages" class="chat-messages" aria-live="polite">
+        <div class="chat-message assistant">
+          <div class="chat-bubble">ナレッジに質問してください。会話の流れを踏まえて検索し、回答と参照文書を表示します。</div>
+        </div>
+      </div>
+
+      <form id="ragChatForm" class="chat-input-area">
+        <label for="ragChatInput">質問</label>
+        <textarea id="ragChatInput" rows="3" placeholder="例: 出張申請の手順と必要な承認者を教えてください"></textarea>
+        <div class="button-row" style="margin-top: 8px; justify-content: space-between; align-items: center;">
+          <span class="small">Ctrl+Enter で送信</span>
+          <button id="sendRagChatBtn" type="submit">送信</button>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <script src="/static/rag.js?v={{ rag_js_version }}"></script>
+</body>
+</html>

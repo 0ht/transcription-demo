@@ -13,7 +13,7 @@ from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Request, UploadFile, File   
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles  
-from pydantic import BaseModel  
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.templating import Jinja2Templates  
 from azure.core.exceptions import ResourceExistsError, ResourceModifiedError, ResourceNotFoundError
@@ -24,7 +24,7 @@ from modules.meeting_manager import MeetingManager
 from modules.storage import load_history, save_history  
 from modules.query_planner import plan_meeting_topic  
 from modules.ai_search import search_documents  
-from modules.llm import generate_meeting_feedback, generate_chat_response  
+from modules.llm import generate_meeting_feedback, generate_chat_response, generate_search_query
 from modules.prompt_store import list_prompt_sets, save_prompt_set, get_prompt_set, delete_prompt_set
 from modules.chat_retrieval import decide_retrieval, merge_docs  
 
@@ -52,7 +52,7 @@ from modules.blob_document_service import (
     SOURCE_EXTS,
     MAX_UPLOAD_BYTES,
 )  
-from modules.document_rag_service import rag_answer_for_document  
+from modules.document_rag_service import answer_document_question
 
 from modules.config import list_available_llm_models, get_default_llm_model  
 
@@ -139,9 +139,18 @@ class DocumentChatRequest(BaseModel):
     message: str  
     prompt_set_name: str = "default"  
     model_name: str = get_default_llm_model()  
-    search_mode: str = "semantic_hybrid"  
-    top_k: int = 5  
-    use_query_rewrite: bool = True  
+
+
+class RagChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class RagChatRequest(BaseModel):
+    message: str
+    history: List[RagChatMessage] = Field(default_factory=list)
+    prompt_set_name: str = "default"
+    model_name: str = get_default_llm_model()
 
 
 
@@ -969,6 +978,75 @@ async def documents_page(request: Request):
         },  
     )  
 
+
+@app.get("/rag", response_class=HTMLResponse)
+async def rag_page(request: Request):
+    require_admin(request)
+    return templates.TemplateResponse(
+        request=request,
+        name="rag.html",
+        context={
+            "request": request,
+            "rag_js_version": hashlib.sha256(Path("static/rag.js").read_bytes()).hexdigest(),
+        },
+    )
+
+
+@app.post("/api/rag/chat")
+async def api_rag_chat(request: Request, req: RagChatRequest):
+    require_admin(request)
+    prompt_set_name, model_name = resolve_prompt_and_model_for_request(
+        request,
+        req.prompt_set_name,
+        req.model_name,
+        validate_prompt_set_or_400,
+        validate_model_name_or_400,
+        get_default_llm_model,
+    )
+    message = (req.message or "").strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="message is empty")
+
+    history = [
+        {"role": item.role, "content": item.content.strip()[:2000]}
+        for item in req.history[-10:]
+        if item.role in {"user", "assistant"} and item.content.strip()
+    ]
+    history_context = "\n".join(
+        f"{item['role']}: {item['content']}" for item in history[-6:]
+    )
+
+    try:
+        search_query = await run_in_threadpool(
+            generate_search_query,
+            message,
+            history_context,
+            "",
+            model_name,
+        )
+        search_query = (search_query or "").strip() or message
+        docs = await run_in_threadpool(search_documents, "hybrid", search_query)
+        reply = await run_in_threadpool(
+            generate_chat_response,
+            "",
+            message,
+            history,
+            docs,
+            prompt_set_name,
+            model_name,
+            "Azure AI Search ナレッジ",
+            "",
+        )
+        return {
+            "status": "ok",
+            "reply": reply,
+            "search_query": search_query,
+            "docs": docs,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"RAG chat failed: {str(e)}")
+
+
 @app.get("/api/documents")  
 async def api_documents(
     request: Request,  
@@ -1237,24 +1315,17 @@ async def api_document_chat(request: Request, req: DocumentChatRequest):
         detail = await run_in_threadpool(get_document_detail, transcript_path)  
   
         result = await run_in_threadpool(  
-            rag_answer_for_document,  
+            answer_document_question,
             detail["transcript_text"],  
             message,  
-            req.search_mode,  
-            req.top_k,  
-            req.use_query_rewrite,  
             detail["source_file"],  
-            transcript_path,  
             req.model_name,  
         )  
   
         return {  
             "status": "ok",  
-            "summary": result["summary"],  
-            "intent_summary": result["intent_summary"],  
-            "final_query": result["final_query"],  
-            "contexts": result["contexts"],  
             "answer": result["answer"],  
+            "source_file": result["source_file"],
         }  
     except Exception as e:  
         raise HTTPException(status_code=500, detail=f"document chat failed: {str(e)}")  
